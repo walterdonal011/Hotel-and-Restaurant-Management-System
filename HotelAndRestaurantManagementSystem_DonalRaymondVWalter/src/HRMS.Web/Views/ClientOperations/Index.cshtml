@@ -1,0 +1,113 @@
+﻿@model HRMS.Web.ClientOperationsPage
+@{ ViewData["Title"] = Model.Section switch { "rooms" => "Rooms & housekeeping", "guests" => "Guests", "reservations" => "Reservations", "restaurant" => "Restaurant POS", "kitchen" => "Kitchen", "staff" => "Staff & roles", "inventory" => "Inventory", "property" => "Property settings", _ => "Folios & payments" }; }
+<main class="content">
+  <header><strong>@Model.Property.Name</strong><form method="post" action="/client/logout">@Html.AntiForgeryToken()<button>Sign out</button></form></header>
+  <p class="eyebrow">HOTEL &amp; RESTAURANT</p><h1>@ViewData["Title"]</h1>
+  <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Workspace">
+    <a class="btn btn-outline-primary" href="/client">Overview</a>
+    @if(Model.Grants.Contains("rooms") || Model.Grants.Contains("clean")){<a class="btn btn-outline-primary" href="/client/work/rooms">Rooms</a>}
+    @if(Model.Grants.Contains("guests")){<a class="btn btn-outline-primary" href="/client/work/guests">Guests</a>}
+    @if(Model.Grants.Contains("reserve") || Model.Grants.Contains("desk")){<a class="btn btn-outline-primary" href="/client/work/reservations">Reservations</a>}
+    @if(Model.Grants.Contains("pos")){<a class="btn btn-outline-primary" href="/client/work/restaurant">Restaurant</a>}
+    @if(Model.Grants.Contains("kitchen")){<a class="btn btn-outline-primary" href="/client/work/kitchen">Kitchen</a>}
+    @if(Model.Grants.Contains("folio") || Model.Grants.Contains("cashier")){<a class="btn btn-outline-primary" href="/client/work/folios">Folios</a>}
+    @if(Model.Grants.Contains("inventory")){<a class="btn btn-outline-primary" href="/client/work/inventory">Inventory</a>}
+    @if(Model.Grants.Contains("admin")){<a class="btn btn-outline-primary" href="/client/work/staff">Staff</a>}
+    @if(Model.Grants.Contains("admin")){<a class="btn btn-outline-primary" href="/client/work/property">Settings</a>}
+  </nav>
+  @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+  @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+  @if (Model.Section == "rooms") {
+    <section class="panel"><h2>Room types</h2>
+      <form method="post" action="/client/work/room-type" class="row g-2 align-items-end">@Html.AntiForgeryToken()
+        <div class="col-md-2"><label class="form-label">Code</label><input class="form-control" name="code" maxlength="30" required /></div>
+        <div class="col-md-3"><label class="form-label">Name</label><input class="form-control" name="name" maxlength="120" required /></div>
+        <div class="col-md-2"><label class="form-label">Base occupancy</label><input class="form-control" type="number" name="baseOccupancy" value="2" min="1" required /></div>
+        <div class="col-md-2"><label class="form-label">Maximum occupancy</label><input class="form-control" type="number" name="maxOccupancy" value="2" min="1" required /></div>
+        <div class="col-md-2"><label class="form-label">Nightly rate</label><input class="form-control" type="number" name="baseRate" min="0" step="0.01" required /></div>
+        <div class="col-md-1"><button class="btn btn-primary">Add</button></div>
+      </form>
+      <div class="table-responsive mt-3"><table class="table"><thead><tr><th>Code</th><th>Type</th><th>Capacity</th><th>Rate</th></tr></thead><tbody>
+      @foreach (var type in Model.RoomTypes) { <tr><td>@type.Code</td><td>@type.Name</td><td>@type.BaseOccupancy to @type.MaxOccupancy</td><td>@type.BaseRate.ToString("N2")</td></tr> }
+      </tbody></table></div>
+    </section>
+    <section class="panel"><h2>Room rack</h2>
+      <form method="post" action="/client/work/room" class="row g-2 align-items-end">@Html.AntiForgeryToken()
+        <div class="col-md-4"><label class="form-label">Room type</label><select class="form-select" name="roomTypeId" required><option value="">Choose</option>@foreach(var type in Model.RoomTypes){<option value="@type.RoomTypeId">@type.Name</option>}</select></div>
+        <div class="col-md-3"><label class="form-label">Room number</label><input class="form-control" name="roomNumber" maxlength="20" required /></div>
+        <div class="col-md-2"><label class="form-label">Floor</label><input class="form-control" type="number" name="floorNumber" /></div>
+        <div class="col-md-2"><button class="btn btn-primary">Add room</button></div>
+      </form>
+      <div class="table-responsive mt-3"><table class="table"><thead><tr><th>Room</th><th>Type</th><th>Occupancy</th><th>Housekeeping</th><th>Update</th></tr></thead><tbody>
+      @foreach(var room in Model.Rooms){
+        <tr><td>@room.RoomNumber</td><td>@Model.RoomTypes.FirstOrDefault(x=>x.RoomTypeId==room.RoomTypeId)?.Name</td><td>@room.OccupancyStatus</td><td>@room.HousekeepingStatus</td>
+        <td><form method="post" action="/client/work/room-status" class="d-flex gap-2">@Html.AntiForgeryToken()<input type="hidden" name="roomId" value="@room.RoomId" /><select class="form-select form-select-sm" name="housekeepingStatus"><option>CLEAN</option><option>DIRTY</option><option>INSPECTION</option><option>OUT_OF_SERVICE</option></select><input class="form-control form-control-sm" name="reason" placeholder="Reason" maxlength="255" /><button class="btn btn-sm btn-outline-primary">Save</button></form></td></tr>
+      }</tbody></table></div>
+    </section>
+    <section class="panel"><h2>Housekeeping tasks</h2><div class="table-responsive"><table class="table"><thead><tr><th>Room</th><th>Task</th><th>Status</th><th>Scheduled</th><th>Action</th></tr></thead><tbody>@foreach(var task in Model.Tasks){<tr><td>@Model.Rooms.FirstOrDefault(x=>x.RoomId==task.RoomId)?.RoomNumber</td><td>@task.TaskType</td><td>@task.Status</td><td>@task.ScheduledFor</td><td>@if(task.Status=="OPEN"){<form method="post" action="/client/work/task-complete">@Html.AntiForgeryToken()<input type="hidden" name="taskId" value="@task.TaskId" /><button class="btn btn-sm btn-outline-primary">Mark clean</button></form>}</td></tr>}</tbody></table></div></section>
+  }
+  else if (Model.Section == "guests") {
+    <section class="panel"><h2>Add guest</h2><form method="post" action="/client/work/guest" class="row g-2 align-items-end">@Html.AntiForgeryToken()
+      <div class="col-md-3"><label class="form-label">First name</label><input class="form-control" name="firstName" maxlength="100" required /></div>
+      <div class="col-md-3"><label class="form-label">Last name</label><input class="form-control" name="lastName" maxlength="100" required /></div>
+      <div class="col-md-3"><label class="form-label">Email</label><input class="form-control" type="email" name="email" maxlength="160" /></div>
+      <div class="col-md-2"><label class="form-label">Phone</label><input class="form-control" name="phone" maxlength="40" /></div><div class="col-md-1"><button class="btn btn-primary">Add</button></div></form></section>
+    <section class="panel"><h2>Guest directory</h2><div class="table-responsive"><table class="table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th></tr></thead><tbody>@foreach(var guest in Model.Guests){<tr><td>@guest.FirstName @guest.LastName</td><td>@guest.Email</td><td>@guest.Phone</td></tr>}</tbody></table></div></section>
+  }
+  else if (Model.Section == "reservations") {
+    <section class="panel"><h2>New reservation</h2><form method="post" action="/client/work/reservation" class="row g-2 align-items-end">@Html.AntiForgeryToken()
+      <div class="col-md-3"><label class="form-label">Guest</label><select class="form-select" name="guestId" required><option value="">Choose</option>@foreach(var guest in Model.Guests){<option value="@guest.GuestId">@guest.FirstName @guest.LastName</option>}</select></div>
+      <div class="col-md-2"><label class="form-label">Room</label><select class="form-select" name="roomId" required><option value="">Choose</option>@foreach(var room in Model.Rooms.Where(x=>x.IsActive)){<option value="@room.RoomId">@room.RoomNumber</option>}</select></div>
+      <div class="col-md-2"><label class="form-label">Check in</label><input class="form-control" type="date" name="checkInDate" required /></div>
+      <div class="col-md-2"><label class="form-label">Check out</label><input class="form-control" type="date" name="checkOutDate" required /></div>
+      <div class="col-md-1"><label class="form-label">Adults</label><input class="form-control" type="number" name="adults" value="2" min="1" required /></div>
+      <div class="col-md-1"><label class="form-label">Children</label><input class="form-control" type="number" name="children" value="0" min="0" required /></div><div class="col-md-1"><button class="btn btn-primary">Book</button></div></form></section>
+    <section class="panel"><h2>Bookings</h2><div class="table-responsive"><table class="table"><thead><tr><th>Confirmation</th><th>Guest</th><th>Room</th><th>Dates</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    @foreach(var reservation in Model.Reservations){var assignment=Model.ReservationRooms.FirstOrDefault(x=>x.ReservationId==reservation.ReservationId);<tr><td>@reservation.ConfirmationCode</td><td>@Model.Guests.FirstOrDefault(x=>x.GuestId==reservation.PrimaryGuestId)?.FirstName @Model.Guests.FirstOrDefault(x=>x.GuestId==reservation.PrimaryGuestId)?.LastName</td><td>@Model.Rooms.FirstOrDefault(x=>x.RoomId==assignment?.RoomId)?.RoomNumber</td><td>@reservation.CheckInDate to @reservation.CheckOutDate</td><td>@reservation.Status</td><td><form method="post" action="/client/work/reservation-status" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="reservationId" value="@reservation.ReservationId" />@if(reservation.Status=="CONFIRMED"){<button class="btn btn-sm btn-outline-primary" name="status" value="CHECKED_IN">Check in</button><button class="btn btn-sm btn-outline-danger" name="status" value="CANCELLED">Cancel</button>}else if(reservation.Status=="CHECKED_IN"){<button class="btn btn-sm btn-outline-primary" name="status" value="CHECKED_OUT">Check out</button>}</form></td></tr>}
+    </tbody></table></div></section>
+  }
+  else if (Model.Section == "restaurant") {
+    <section class="panel"><h2>Dining setup</h2><div class="row g-3">
+      <div class="col-lg-4"><form method="post" action="/client/work/dining-area">@Html.AntiForgeryToken()<label class="form-label">New dining area</label><div class="input-group"><input class="form-control" name="name" maxlength="100" required /><button class="btn btn-primary">Add</button></div></form></div>
+      <div class="col-lg-4"><form method="post" action="/client/work/dining-table">@Html.AntiForgeryToken()<label class="form-label">New table</label><select class="form-select mb-2" name="diningAreaId" required><option value="">Area</option>@foreach(var area in Model.Areas){<option value="@area.DiningAreaId">@area.Name</option>}</select><div class="input-group"><input class="form-control" name="tableCode" placeholder="Table code" maxlength="20" required /><input class="form-control" name="seatCapacity" type="number" placeholder="Seats" min="1" required /><button class="btn btn-primary">Add</button></div></form></div>
+      <div class="col-lg-4"><form method="post" action="/client/work/menu-category">@Html.AntiForgeryToken()<label class="form-label">New menu category</label><div class="input-group"><input class="form-control" name="name" maxlength="100" required /><button class="btn btn-primary">Add</button></div></form></div>
+    </div></section>
+    <section class="panel"><h2>Menu</h2><form method="post" action="/client/work/menu-item" class="row g-2 align-items-end">@Html.AntiForgeryToken()<div class="col-md-3"><label class="form-label">Category</label><select class="form-select" name="menuCategoryId" required><option value="">Choose</option>@foreach(var category in Model.Categories){<option value="@category.MenuCategoryId">@category.Name</option>}</select></div><div class="col-md-2"><label class="form-label">SKU</label><input class="form-control" name="sku" maxlength="40" required /></div><div class="col-md-4"><label class="form-label">Name</label><input class="form-control" name="name" maxlength="150" required /></div><div class="col-md-2"><label class="form-label">Price</label><input class="form-control" name="price" type="number" min="0" step="0.01" required /></div><div class="col-md-1"><button class="btn btn-primary">Add</button></div></form><div class="table-responsive mt-3"><table class="table"><thead><tr><th>Item</th><th>SKU</th><th>Price</th></tr></thead><tbody>@foreach(var item in Model.Menu){<tr><td>@item.Name</td><td>@item.Sku</td><td>@item.Price.ToString("N2")</td></tr>}</tbody></table></div></section>
+    <section class="panel"><h2>Point of sale</h2><form method="post" action="/client/work/pos-order" class="d-flex gap-2 mb-3">@Html.AntiForgeryToken()<select class="form-select" name="diningTableId"><option value="">Takeaway</option>@foreach(var table in Model.Tables.Where(x=>x.Status=="AVAILABLE")){<option value="@table.DiningTableId">Table @table.TableCode</option>}</select><button class="btn btn-primary">Open order</button></form>
+      <div class="table-responsive"><table class="table"><thead><tr><th>Opened</th><th>Type</th><th>Status</th><th>Items</th><th>Total</th><th>Add item</th><th>Close</th></tr></thead><tbody>@foreach(var order in Model.Orders){var lines=Model.OrderItems.Where(x=>x.PosOrderId==order.PosOrderId).ToList();<tr><td>@order.OpenedAt.ToLocalTime().ToString("g")</td><td>@order.OrderType</td><td>@order.Status</td><td>@lines.Count</td><td>@lines.Sum(x=>x.Quantity*x.UnitPrice).ToString("N2")</td><td>@if(order.Status=="OPEN"){<form method="post" action="/client/work/pos-item" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="posOrderId" value="@order.PosOrderId" /><select class="form-select form-select-sm" name="menuItemId" required><option value="">Item</option>@foreach(var item in Model.Menu.Where(x=>x.IsActive)){<option value="@item.MenuItemId">@item.Name</option>}</select><input class="form-control form-control-sm" type="number" name="quantity" value="1" min="1" style="max-width:5rem" /><button class="btn btn-sm btn-outline-primary">Add</button></form>}</td><td>@if(order.Status=="OPEN"){<form method="post" action="/client/work/pos-close">@Html.AntiForgeryToken()<input type="hidden" name="posOrderId" value="@order.PosOrderId" /><button class="btn btn-sm btn-primary">Close</button></form>}</td></tr>}</tbody></table></div></section>
+  }
+  else if (Model.Section == "kitchen") {
+    <section class="panel"><h2>Open tickets</h2><div class="row g-3">@foreach(var order in Model.Orders.Where(x=>x.Status=="OPEN")){<div class="col-md-4"><div class="card"><div class="card-body"><h3 class="h5">@order.OrderType - @order.OpenedAt.ToLocalTime().ToString("t")</h3><ul>@foreach(var line in Model.OrderItems.Where(x=>x.PosOrderId==order.PosOrderId)){<li>@line.Quantity x @Model.Menu.FirstOrDefault(x=>x.MenuItemId==line.MenuItemId)?.Name</li>}</ul></div></div></div>}</div></section>
+  }
+  else if (Model.Section == "inventory") {
+    <section class="panel"><h2>Add inventory item</h2><form method="post" action="/client/work/stock-item" class="row g-2 align-items-end">@Html.AntiForgeryToken()
+      <div class="col-md-2"><label class="form-label">SKU</label><input class="form-control" name="sku" maxlength="50" required /></div>
+      <div class="col-md-4"><label class="form-label">Name</label><input class="form-control" name="name" maxlength="160" required /></div>
+      <div class="col-md-2"><label class="form-label">Unit</label><input class="form-control" name="uom" maxlength="20" placeholder="pcs, kg, L" required /></div>
+      <div class="col-md-2"><label class="form-label">Reorder level</label><input class="form-control" name="reorderLevel" type="number" min="0" step="0.001" value="0" required /></div>
+      <div class="col-md-2"><button class="btn btn-primary">Add item</button></div></form></section>
+    <section class="panel"><h2>Stock on hand</h2><div class="table-responsive"><table class="table"><thead><tr><th>SKU</th><th>Item</th><th>Quantity</th><th>Unit</th><th>Reorder at</th><th>Movement</th></tr></thead><tbody>@foreach(var item in Model.Stock){<tr><td>@item.Sku</td><td>@item.Name</td><td>@item.CurrentQty</td><td>@item.Uom</td><td>@item.ReorderLevel</td><td><form method="post" action="/client/work/stock-movement" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="inventoryItemId" value="@item.InventoryItemId" /><select class="form-select form-select-sm" name="movementType"><option>RECEIPT</option><option>WASTE</option><option>ADJUSTMENT</option></select><input class="form-control form-control-sm" name="quantity" type="number" step="0.001" placeholder="Signed qty" required /><input class="form-control form-control-sm" name="reason" maxlength="255" placeholder="Reason" /><button class="btn btn-sm btn-outline-primary">Post</button></form></td></tr>}</tbody></table></div></section>
+    <section class="panel"><h2>Recent movements</h2><div class="table-responsive"><table class="table"><thead><tr><th>Item</th><th>Type</th><th>Change</th><th>Reason</th><th>When</th></tr></thead><tbody>@foreach(var move in Model.Movements){<tr><td>@Model.Stock.FirstOrDefault(x=>x.InventoryItemId==move.InventoryItemId)?.Name</td><td>@move.MovementType</td><td>@move.QtyDelta</td><td>@move.Reason</td><td>@move.OccurredAt.ToLocalTime().ToString("g")</td></tr>}</tbody></table></div></section>
+  }
+  else if (Model.Section == "staff") {
+    <section class="panel"><h2>Create employee account</h2><form method="post" action="/client/work/staff" class="row g-2 align-items-end">@Html.AntiForgeryToken()
+      <div class="col-md-2"><label class="form-label">Username</label><input class="form-control" name="username" maxlength="80" required /></div>
+      <div class="col-md-2"><label class="form-label">Full name</label><input class="form-control" name="fullName" maxlength="150" required /></div>
+      <div class="col-md-2"><label class="form-label">Email</label><input class="form-control" type="email" name="email" maxlength="160" required /></div>
+      <div class="col-md-2"><label class="form-label">Role</label><select class="form-select" name="roleId" required><option value="">Choose</option>@foreach(var role in Model.Roles){<option value="@role.RoleId">@role.Name</option>}</select></div>
+      <div class="col-md-3"><label class="form-label">Temporary password</label><input class="form-control" type="password" name="password" minlength="12" required /></div><div class="col-md-1"><button class="btn btn-primary">Create</button></div></form></section>
+    <section class="panel"><h2>Employees</h2><div class="table-responsive"><table class="table"><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Status</th><th>Action</th></tr></thead><tbody>@foreach(var person in Model.Staff){<tr><td>@person.FullName</td><td>@person.Username</td><td>@person.Email</td><td>@person.Status</td><td><form method="post" action="/client/work/staff-status">@Html.AntiForgeryToken()<input type="hidden" name="staffId" value="@person.StaffId" /><button class="btn btn-sm btn-outline-primary" name="status" value="@(person.Status=="ACTIVE"?"DISABLED":"ACTIVE")">@(person.Status=="ACTIVE"?"Disable":"Enable")</button></form></td></tr>}</tbody></table></div></section>
+  }
+  else if (Model.Section == "property") {
+    <section class="panel"><h2>Property details</h2><form method="post" action="/client/work/property" class="row g-2 align-items-end">@Html.AntiForgeryToken()
+      <div class="col-md-4"><label class="form-label">Property name</label><input class="form-control" name="name" value="@Model.Property.Name" maxlength="150" required /></div>
+      <div class="col-md-3"><label class="form-label">Timezone</label><input class="form-control" name="timezone" value="@Model.Property.Timezone" maxlength="64" required /></div>
+      <div class="col-md-2"><label class="form-label">Currency</label><input class="form-control" name="currencyCode" value="@Model.Property.CurrencyCode" maxlength="3" required /></div>
+      <div class="col-md-2"><label class="form-label">Tax registration</label><input class="form-control" name="taxRegNo" value="@Model.Property.TaxRegNo" maxlength="60" /></div>
+      <div class="col-md-1"><button class="btn btn-primary">Save</button></div></form></section>
+  }
+  else if (Model.Section == "folios") {
+    <section class="panel"><h2>Folios and payments</h2><div class="table-responsive"><table class="table"><thead><tr><th>Type</th><th>Opened</th><th>Status</th><th>Total</th><th>Paid</th><th>Balance</th><th>Record payment</th></tr></thead><tbody>@foreach(var folio in Model.Folios){var total=Model.FolioLines.Where(x=>x.FolioId==folio.FolioId).Sum(x=>x.NetAmount);var paid=Model.Payments.Where(x=>x.FolioId==folio.FolioId && x.Status=="PAID").Sum(x=>x.Amount);<tr><td>@folio.FolioType</td><td>@folio.OpenedAt.ToLocalTime().ToString("g")</td><td>@folio.Status</td><td>@total.ToString("N2")</td><td>@paid.ToString("N2")</td><td>@(total-paid)</td><td>@if(folio.Status=="OPEN" && total>paid){<form method="post" action="/client/work/payment" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="folioId" value="@folio.FolioId" /><select class="form-select form-select-sm" name="paymentMethod"><option>CASH</option><option>CARD</option><option>BANK</option></select><input class="form-control form-control-sm" name="amount" type="number" min="0.01" max="@(total-paid)" step="0.01" required /><button class="btn btn-sm btn-primary">Pay</button></form>}</td></tr>}</tbody></table></div></section>
+  }
+</main>
+

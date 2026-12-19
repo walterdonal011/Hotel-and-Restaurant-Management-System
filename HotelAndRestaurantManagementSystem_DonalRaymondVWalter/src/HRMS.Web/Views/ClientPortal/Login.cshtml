@@ -1,0 +1,14 @@
+@{ ViewData["Title"] = "Client property sign-in"; }
+<main class="login">
+    <div class="loginbrand"><span class="crest">A</span><h1>Hotel &amp; Restaurant</h1><p>PROPERTY ACCESS</p></div>
+    <section>
+        <small>STAFF ACCESS</small>
+        <h2>Welcome back</h2>
+        <form method="post" asp-controller="ClientPortal" asp-action="Login">
+            <div asp-validation-summary="All"></div>
+            <label>Username or email<input name="username" autocomplete="username" required autofocus /></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" required /></label>
+            <button>Sign in</button>
+        </form>
+    </section>
+</main>

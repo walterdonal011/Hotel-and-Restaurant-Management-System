@@ -1,0 +1,23 @@
+@{ ViewData["Title"] = "Property dashboard"; var grants = (HashSet<string>)ViewBag.Grants; }
+<main class="content">
+    <header><strong>@ViewBag.Property.Name</strong><form method="post" asp-controller="ClientPortal" asp-action="Logout"><button>Sign out</button></form></header>
+    <p class="eyebrow">CLIENT PROPERTY</p>
+    <h1>Hotel &amp; Restaurant</h1>
+    <div class="metrics">
+        <div class="metric"><span>Rooms</span><strong>@ViewBag.Rooms</strong></div>
+        <div class="metric"><span>Reservations</span><strong>@ViewBag.Reservations</strong></div>
+        <div class="metric"><span>POS orders</span><strong>@ViewBag.Orders</strong></div>
+        <div class="metric"><span>Staff accounts</span><strong>@ViewBag.Staff</strong></div>
+    </div>
+    <section class="panel"><h2>Property workspace</h2><div class="d-flex flex-wrap gap-2">
+        @if (grants.Contains("rooms") || grants.Contains("clean")) { <a class="btn btn-primary" href="/client/work/rooms">Rooms and housekeeping</a> }
+        @if (grants.Contains("guests")) { <a class="btn btn-primary" href="/client/work/guests">Guests</a> }
+        @if (grants.Contains("reserve") || grants.Contains("desk")) { <a class="btn btn-primary" href="/client/work/reservations">Reservations and check-in</a> }
+        @if (grants.Contains("pos")) { <a class="btn btn-primary" href="/client/work/restaurant">Restaurant POS</a> }
+        @if (grants.Contains("kitchen")) { <a class="btn btn-primary" href="/client/work/kitchen">Kitchen tickets</a> }
+        @if (grants.Contains("folio") || grants.Contains("cashier")) { <a class="btn btn-primary" href="/client/work/folios">Folios and payments</a> }
+        @if (grants.Contains("inventory")) { <a class="btn btn-primary" href="/client/work/inventory">Inventory</a> }
+        @if (grants.Contains("admin")) { <a class="btn btn-primary" href="/client/work/staff">Staff and roles</a> }
+        @if (grants.Contains("admin")) { <a class="btn btn-primary" href="/client/work/property">Property settings</a> }
+    </div></section>
+</main>

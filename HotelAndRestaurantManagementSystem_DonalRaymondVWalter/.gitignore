@@ -1,0 +1,7 @@
+bin/
+obj/
+.local/
+*.user
+appsettings.Local.json
+TestResults/
+node_modules/

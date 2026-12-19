@@ -1,0 +1,19 @@
+@model ClientAdminForm
+@{ ViewData["Title"] = "Set up the client property"; }
+<main class="login">
+    <div class="loginbrand"><span class="crest">A</span><h1>Hotel &amp; Restaurant</h1><p>PROPERTY SETUP</p></div>
+    <section>
+        <small>FIRST TIME SETUP</small>
+        <h2>Create the administrator</h2>
+        <p>This account manages the property using the client ERD database.</p>
+        <form method="post" asp-controller="ClientPortal" asp-action="Setup">
+            <div asp-validation-summary="All"></div>
+            <label>Your name<input asp-for="FullName" autocomplete="name" required autofocus /></label>
+            <label>Username<input asp-for="Username" autocomplete="username" required /></label>
+            <label>Email<input asp-for="Email" type="email" autocomplete="email" required /></label>
+            <label>Password<input asp-for="Password" type="password" autocomplete="new-password" required minlength="12" /></label>
+            <label>Confirm password<input asp-for="ConfirmPassword" type="password" autocomplete="new-password" required /></label>
+            <button>Create administrator</button>
+        </form>
+    </section>
+</main>

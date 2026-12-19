@@ -1,0 +1,19 @@
+# Archived prototype stays on this computer.
+/HotelAndRestaurantManagementSystem_DonalRaymondVWalter/legacy/
+
+# Local credentials, keys, and build products.
+**/.local/
+**/bin/
+**/obj/
+**/TestResults/
+**/node_modules/
+**/appsettings.Local.json
+**/.env
+**/.env.*
+*.user
+*.pfx
+*.pem
+*.key
+*.bak
+*.sqlite
+*.db
